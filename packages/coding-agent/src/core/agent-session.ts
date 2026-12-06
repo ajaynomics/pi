@@ -167,6 +167,13 @@ import {
  */
 const runtimeStreamFunctions = new WeakMap<StreamFn, ModelRuntime>();
 
+/** How long network errors keep backing off past `retry.maxRetries`, counted from the first retry. */
+const NETWORK_RETRY_BUDGET_MS = 30 * 60 * 1000;
+
+/** Errors from not reaching the provider at all: DNS, refused or reset connections, timeouts. */
+const NETWORK_ERROR_PATTERN =
+	/network|connection error|fetch failed|socket hang up|timed out|getaddrinfo|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH/i;
+
 /** Mark `streamFn` as resolving auth through `modelRuntime` on its own. */
 export function markRuntimeStreamFunction(streamFn: StreamFn, modelRuntime: ModelRuntime): void {
 	runtimeStreamFunctions.set(streamFn, modelRuntime);
@@ -444,6 +451,8 @@ export class AgentSession {
 	// Retry state
 	private _retryAbortController: AbortController | undefined = undefined;
 	private _retryAttempt = 0;
+	/** When the current run of retries began, set on its first retry. */
+	private _retryStartedAt = 0;
 	/**
 	 * Failed response that the next request repeats, set by auto-retry and overflow recovery. The
 	 * retry is routed with it as `failed`, since the context no longer contains it.
@@ -1265,14 +1274,15 @@ export class AgentSession {
 	private _willRetryAfterAgentEnd(event: Extract<AgentEvent, { type: "agent_end" }>): boolean {
 		if (this._agentRunAbortRequested) return false;
 		const settings = this.settingsManager.getRetrySettings();
-		if (!settings.enabled || this._retryAttempt >= settings.maxRetries) {
+		if (!settings.enabled) {
 			return false;
 		}
 
 		for (let i = event.messages.length - 1; i >= 0; i--) {
 			const message = event.messages[i];
 			if (message.role === "assistant") {
-				return this._isRetryableError(message as AssistantMessage);
+				const assistantMessage = message as AssistantMessage;
+				return this._isRetryableError(assistantMessage) && this._hasRetryLeft(assistantMessage, settings);
 			}
 		}
 		return false;
@@ -3918,22 +3928,33 @@ export class AgentSession {
 	}
 
 	/**
+	 * Whether a retryable error gets another retry: up to `maxRetries`, and past it for a network error
+	 * until NETWORK_RETRY_BUDGET_MS from the first retry. An outage longer than a few retries would
+	 * otherwise end the run on an error, leaving the turn and the messages queued behind it
+	 * unanswered until something else starts a run. The backoff stays capped and abortable.
+	 */
+	private _hasRetryLeft(message: AssistantMessage, settings: { maxRetries: number }): boolean {
+		if (this._retryAttempt < settings.maxRetries) return true;
+		return (
+			this._retryAttempt > 0 &&
+			NETWORK_ERROR_PATTERN.test(message.errorMessage ?? "") &&
+			Date.now() - this._retryStartedAt < NETWORK_RETRY_BUDGET_MS
+		);
+	}
+
+	/**
 	 * Prepare a retryable error for continuation with exponential backoff.
 	 * @returns true if the caller should continue the agent, false otherwise
 	 */
 	private async _prepareRetry(message: AssistantMessage): Promise<boolean> {
 		const settings = this.settingsManager.getRetrySettings();
-		if (!settings.enabled) {
+		// Keep the completed attempt count so post-run handling can emit the final failure.
+		if (!settings.enabled || !this._hasRetryLeft(message, settings)) {
 			return false;
 		}
 
 		this._retryAttempt++;
-
-		if (this._retryAttempt > settings.maxRetries) {
-			// Preserve the completed attempt count so post-run handling can emit the final failure.
-			this._retryAttempt--;
-			return false;
-		}
+		if (this._retryAttempt === 1) this._retryStartedAt = Date.now();
 
 		const delayMs = retryDelayMs(settings, this._retryAttempt);
 
