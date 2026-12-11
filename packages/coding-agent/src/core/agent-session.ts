@@ -168,6 +168,13 @@ import {
  */
 const runtimeStreamFunctions = new WeakMap<StreamFn, ModelRuntime>();
 
+/** How long network errors keep backing off past `retry.maxRetries`, counted from the first retry. */
+const NETWORK_RETRY_BUDGET_MS = 30 * 60 * 1000;
+
+/** Errors from not reaching the provider at all: DNS, refused or reset connections, timeouts. */
+const NETWORK_ERROR_PATTERN =
+	/network|connection error|fetch failed|socket hang up|timed out|getaddrinfo|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH/i;
+
 /** Mark `streamFn` as resolving auth through `modelRuntime` on its own. */
 export function markRuntimeStreamFunction(streamFn: StreamFn, modelRuntime: ModelRuntime): void {
 	runtimeStreamFunctions.set(streamFn, modelRuntime);
@@ -441,6 +448,8 @@ export class AgentSession {
 	private _eventListeners: AgentSessionEventListener[] = [];
 	private _isAgentRunActive = false;
 	private _promptPreflightCount = 0;
+	/** Set while a submitted prompt runs input handlers and auth checks, before its run starts. */
+	private _promptPreparation: Promise<void> | undefined;
 	private _agentRunAbortRequested = false;
 	private _idleWaitPromise: Promise<void> | undefined;
 	private _resolveIdleWait: (() => void) | undefined;
@@ -467,6 +476,8 @@ export class AgentSession {
 	// Retry state
 	private _retryAbortController: AbortController | undefined = undefined;
 	private _retryAttempt = 0;
+	/** When the current run of retries began, set on its first retry. */
+	private _retryStartedAt = 0;
 	/**
 	 * Failed response that the next request repeats, set by auto-retry and overflow recovery. The
 	 * retry is routed with it as `failed`, since the context no longer contains it.
@@ -1292,14 +1303,15 @@ export class AgentSession {
 	private _willRetryAfterAgentEnd(event: Extract<AgentEvent, { type: "agent_end" }>): boolean {
 		if (this._agentRunAbortRequested) return false;
 		const settings = this.settingsManager.getRetrySettings();
-		if (!settings.enabled || this._retryAttempt >= settings.maxRetries) {
+		if (!settings.enabled) {
 			return false;
 		}
 
 		for (let i = event.messages.length - 1; i >= 0; i--) {
 			const message = event.messages[i];
 			if (message.role === "assistant") {
-				return this._isRetryableError(message as AssistantMessage);
+				const assistantMessage = message as AssistantMessage;
+				return this._isRetryableError(assistantMessage) && this._hasRetryLeft(assistantMessage, settings);
 			}
 		}
 		return false;
@@ -2238,30 +2250,45 @@ export class AgentSession {
 		// Reserve the context through async input hooks and auth checks so tree navigation cannot
 		// start meanwhile (#9154).
 		this._promptPreflightCount++;
+		// Input handlers and auth checks can take a while. Until this prompt's run starts, messages that
+		// would start a run wait for it instead of starting one that makes this prompt fail as busy.
+		const { promise, resolve } = Promise.withResolvers<void>();
+		if (!this.isStreaming && !this._promptPreparation) this._promptPreparation = promise;
+		const release = () => {
+			if (this._promptPreparation === promise) this._promptPreparation = undefined;
+			resolve();
+		};
 		let prepared: { text: string; images: ImageContent[] | undefined } | undefined;
 		try {
-			prepared = await this._preparePrompt(text, options);
-			if (!prepared) return;
-			// A prompt sent while a run streams is queued into it, without requiring a model and auth.
+			try {
+				prepared = await this._preparePrompt(text, options);
+				if (!prepared) return;
+				// A prompt sent while a run streams is queued into it, without requiring a model and auth.
+				if (this.isStreaming) {
+					await this._queuePrompt(prepared.text, prepared.images, options);
+					return;
+				}
+				await this._validateModelAndAuth();
+			} finally {
+				this._promptPreflightCount--;
+			}
+			// Check again: validating auth and returning from the awaits above yield, so a prompt sent in
+			// the same tick may have started a run meanwhile (#12186). Starting a second run would fail in
+			// agent.prompt() after before_agent_start ran and nextTurn messages were consumed. No await
+			// separates this check from _startRun marking the run active, so only one prompt can start.
 			if (this.isStreaming) {
 				await this._queuePrompt(prepared.text, prepared.images, options);
 				return;
 			}
-			await this._validateModelAndAuth();
+			const run = this._startRun({ messageType: "user", prompt: prepared.text, images: prepared.images }, () =>
+				preflightResult?.("started"),
+			);
+			// _startRun marks the session busy synchronously, so waiting messages now queue into this run.
+			release();
+			await run;
 		} finally {
-			this._promptPreflightCount--;
+			release();
 		}
-		// Check again: validating auth and returning from the awaits above yield, so a prompt sent in
-		// the same tick may have started a run meanwhile (#12186). Starting a second run would fail in
-		// agent.prompt() after before_agent_start ran and nextTurn messages were consumed. No await
-		// separates this check from _startRun marking the run active, so only one prompt can start.
-		if (this.isStreaming) {
-			await this._queuePrompt(prepared.text, prepared.images, options);
-			return;
-		}
-		await this._startRun({ messageType: "user", prompt: prepared.text, images: prepared.images }, () =>
-			preflightResult?.("started"),
-		);
 	}
 
 	/**
@@ -2555,6 +2582,18 @@ export class AgentSession {
 			} else {
 				this.agent.steer(appMessage);
 			}
+		} else if (options?.triggerTurn && this._promptPreparation) {
+			// Like the agent_settled deferral, return now and deliver once the prompt's run starts or its input
+			// ends without one. Awaiting here would deadlock an input handler that awaits this call.
+			void this._promptPreparation
+				.then(() => this.sendCustomMessage(message, options))
+				.catch((err) => {
+					this._extensionRunner.emitError({
+						extensionPath: "<runtime>",
+						event: "send_message",
+						error: err instanceof Error ? err.message : String(err),
+					});
+				});
 		} else if (options?.triggerTurn) {
 			if (this._isEmittingAgentSettled) {
 				this._deferredSettledActions.push(async () => await this.sendCustomMessage(message, options));
@@ -3996,22 +4035,33 @@ export class AgentSession {
 	}
 
 	/**
+	 * Whether a retryable error gets another retry: up to `maxRetries`, and past it for a network error
+	 * until NETWORK_RETRY_BUDGET_MS from the first retry. An outage longer than a few retries would
+	 * otherwise end the run on an error, leaving the turn and the messages queued behind it
+	 * unanswered until something else starts a run. The backoff stays capped and abortable.
+	 */
+	private _hasRetryLeft(message: AssistantMessage, settings: { maxRetries: number }): boolean {
+		if (this._retryAttempt < settings.maxRetries) return true;
+		return (
+			this._retryAttempt > 0 &&
+			NETWORK_ERROR_PATTERN.test(message.errorMessage ?? "") &&
+			Date.now() - this._retryStartedAt < NETWORK_RETRY_BUDGET_MS
+		);
+	}
+
+	/**
 	 * Prepare a retryable error for continuation with exponential backoff.
 	 * @returns true if the caller should continue the agent, false otherwise
 	 */
 	private async _prepareRetry(message: AssistantMessage): Promise<boolean> {
 		const settings = this.settingsManager.getRetrySettings();
-		if (!settings.enabled) {
+		// Keep the completed attempt count so post-run handling can emit the final failure.
+		if (!settings.enabled || !this._hasRetryLeft(message, settings)) {
 			return false;
 		}
 
 		this._retryAttempt++;
-
-		if (this._retryAttempt > settings.maxRetries) {
-			// Preserve the completed attempt count so post-run handling can emit the final failure.
-			this._retryAttempt--;
-			return false;
-		}
+		if (this._retryAttempt === 1) this._retryStartedAt = Date.now();
 
 		const delayMs = retryDelayMs(settings, this._retryAttempt);
 

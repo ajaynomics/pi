@@ -1,0 +1,116 @@
+{
+  "@aws-sdk/credential-provider-http@3.972.72": {
+    "files": [
+      {
+        "file": "aws-sdk-v3-LICENSE.txt",
+        "sha256": "edea91454b811f127fbdea3d86f378f6719bd372ed440abf82b232f6fca06c3d",
+        "url": "https://raw.githubusercontent.com/aws/aws-sdk-js-v3/d760a00859a08b5d04590ee047510b49add12361/LICENSE"
+      }
+    ],
+    "packageSource": {
+      "url": "https://raw.githubusercontent.com/aws/aws-sdk-js-v3/d760a00859a08b5d04590ee047510b49add12361/packages-internal/credential-provider-http/package.json",
+      "sha256": "26138fc6ab21370fa7bfd2e0bc81167ffc51190f7ef82737bcc4f48f39317c6d"
+    },
+    "registry": {
+      "url": "https://registry.npmjs.org/%40aws-sdk%2Fcredential-provider-http/3.972.72",
+      "integrity": "sha512-X98zYOrVOeuosCX+6ktf29FC2N2GHPLia7qv6mzPzTc+RPAuHWCDS++Z6JK7eGYqb/v6uaW7bAXaOvDBfol+0w==",
+      "license": "Apache-2.0"
+    },
+    "note": "Repository root license. Exact release source package name/version verified; AWS internal workspace ranges are rewritten on publish. Complete source tree has no root/internal NOTICE; codegen/NOTICE does not pertain to these runtime packages."
+  },
+  "@aws-sdk/credential-provider-login@3.972.77": {
+    "files": [
+      {
+        "file": "aws-sdk-v3-LICENSE.txt",
+        "sha256": "edea91454b811f127fbdea3d86f378f6719bd372ed440abf82b232f6fca06c3d",
+        "url": "https://raw.githubusercontent.com/aws/aws-sdk-js-v3/d760a00859a08b5d04590ee047510b49add12361/LICENSE"
+      }
+    ],
+    "packageSource": {
+      "url": "https://raw.githubusercontent.com/aws/aws-sdk-js-v3/d760a00859a08b5d04590ee047510b49add12361/packages-internal/credential-provider-login/package.json",
+      "sha256": "639534352fc2cdf20a156f23f36b47c4377ec7f241f673eac49d6f1ef8895573"
+    },
+    "registry": {
+      "url": "https://registry.npmjs.org/%40aws-sdk%2Fcredential-provider-login/3.972.77",
+      "integrity": "sha512-Jb59xfEISoN5mmbnA+HYqdtrSX3CgCtJoof+V5D8/TgUI56W63GEEd5Y58WijU3Ou6+WEgaLD1feVzaRXV5IDQ==",
+      "license": "Apache-2.0"
+    },
+    "note": "Repository root license; exact release name/version verified. No applicable additional NOTICE."
+  },
+  "@aws-sdk/nested-clients@3.997.44": {
+    "files": [
+      {
+        "file": "aws-sdk-v3-LICENSE.txt",
+        "sha256": "edea91454b811f127fbdea3d86f378f6719bd372ed440abf82b232f6fca06c3d",
+        "url": "https://raw.githubusercontent.com/aws/aws-sdk-js-v3/d760a00859a08b5d04590ee047510b49add12361/LICENSE"
+      }
+    ],
+    "packageSource": {
+      "url": "https://raw.githubusercontent.com/aws/aws-sdk-js-v3/d760a00859a08b5d04590ee047510b49add12361/packages-internal/nested-clients/package.json",
+      "sha256": "d00ddf441214d65f50e1a855789714c956532d6b39f05970dd5ac2f8e9f4120a"
+    },
+    "registry": {
+      "url": "https://registry.npmjs.org/%40aws-sdk%2Fnested-clients/3.997.44",
+      "integrity": "sha512-NhEgryjlBF9w38ZXqGymQV28IhkYa1mKhlbYnqIis57AYwWGVYfUPgg/qC2rLRqOUfblxx++irvju10kVTa8Vw==",
+      "license": "Apache-2.0"
+    },
+    "note": "Repository root license; actual source directory packages-internal/nested-clients differs from stale repository.directory metadata. Exact name/version verified. No applicable additional NOTICE."
+  },
+  "data-uri-to-buffer@4.0.1": {
+    "files": [
+      {
+        "file": "data-uri-to-buffer-4.0.1-README.txt",
+        "sha256": "a7cc4332acfa1f9b6530e01aac77fefe74f2efa32579215fddaa473013f9a25c",
+        "url": "https://raw.githubusercontent.com/TooTallNate/node-data-uri-to-buffer/85cd8c854aefbf1bb636789d80364cfac8ea1583/README.md"
+      }
+    ],
+    "packageSource": {
+      "url": "https://raw.githubusercontent.com/TooTallNate/node-data-uri-to-buffer/85cd8c854aefbf1bb636789d80364cfac8ea1583/package.json",
+      "sha256": "ad4f90a737ab5d8af4dad265e9218456e3779ca5beb70df38dd5feecf80121dd"
+    },
+    "registry": {
+      "url": "https://registry.npmjs.org/data-uri-to-buffer/4.0.1",
+      "integrity": "sha512-0R9ikRb668HB7QDxT1vkpuUBtqc53YyAwMwGeUFKRojY/NWKvdZ+9UYtRfGmhqNbRkTSVpMbmyhXipFFv2cb/A==",
+      "license": "MIT"
+    },
+    "note": "Complete README contains full MIT license and 2014 Nathan Rajlich copyright. Source commit is registry gitHead."
+  },
+  "proxy-agent-negotiate@1.1.0": {
+    "files": [
+      {
+        "file": "proxy-agent-negotiate-1.1.0-MIT.txt",
+        "sha256": "8d8c55319c7729d57be811c747452636688d54f19701ee0752b6b15ad3771d9a",
+        "url": "https://raw.githubusercontent.com/TooTallNate/proxy-agents/b7e5f7ccce1a3ac5b339cc4c587974e8989cbc16/packages/proxy-agent/LICENSE"
+      }
+    ],
+    "packageSource": {
+      "url": "https://raw.githubusercontent.com/TooTallNate/proxy-agents/b7e5f7ccce1a3ac5b339cc4c587974e8989cbc16/packages/negotiate/package.json",
+      "sha256": "22afa667fffb3ada1f7d56955ed59f396936f80c55ce09a229fe0afb3247c77a"
+    },
+    "registry": {
+      "url": "https://registry.npmjs.org/proxy-agent-negotiate/1.1.0",
+      "integrity": "sha512-N8IBcM3UgCVzz2L2Lqv8DVntDnnC8/hiV4nEDUPkqq72TPUgYWjQc+bdZlBPZK9LzPAvOY//gAt0S0DApoOXWQ==",
+      "license": "MIT"
+    },
+    "note": "Exact package declares MIT and Nathan Rajlich author but omits a license file. Preserve full Nathan Rajlich MIT text from the same release repository proxy-agent/LICENSE (not an invented SPDX template). This is a sibling license, not a negotiate-specific license file. Commit matches annotated package tag and npm SLSA resolved dependency; no repository root/negotiate NOTICE or license file exists."
+  },
+  "standardwebhooks@1.1.1": {
+    "files": [
+      {
+        "file": "standardwebhooks-1.1.1-LICENSE.txt",
+        "sha256": "5ec8c7b26b64d881a6706617bed25c049f97f2f35de034c756de8546fd6dbe27",
+        "url": "https://raw.githubusercontent.com/standard-webhooks/standard-webhooks/b4d2c14fc5b4ccff3ff271e3b087dff812254c59/libraries/LICENSE"
+      }
+    ],
+    "packageSource": {
+      "url": "https://raw.githubusercontent.com/standard-webhooks/standard-webhooks/b4d2c14fc5b4ccff3ff271e3b087dff812254c59/libraries/javascript/package.json",
+      "sha256": "686397f0f0202e0b693cfd3f6241d7a8da3df326f9642867a484fbbd295690b6"
+    },
+    "registry": {
+      "url": "https://registry.npmjs.org/standardwebhooks/1.1.1",
+      "integrity": "sha512-bCbX9ZEyFkWPsRz7Bl3NuQUJohmwGSev/yhr7vhaGPlc4AfIrspIRa6cPTBuI1ItmrTDJ4d/S2hCsfe4+vQGnQ==",
+      "license": "MIT"
+    },
+    "note": "Library subtree MIT license with 2023 Svix copyright, NOT repository root Apache license. Source commit is registry gitHead."
+  }
+}

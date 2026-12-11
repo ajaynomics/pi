@@ -73,7 +73,7 @@ function prepareOutputDirectory(outDir, options) {
 	return outputDirectory;
 }
 
-export function produceArtifactSet({ repoRoot, outDir, build = true, offlineModelData = false, force = false, source }) {
+export function produceArtifactSet({ repoRoot, outDir, build = true, offlineModelData = false, force = false, source, packageNames }) {
 	const root = resolve(repoRoot);
 	const artifactDirectory = prepareOutputDirectory(outDir, { force, repoRoot: root });
 	if (build) {
@@ -81,7 +81,13 @@ export function produceArtifactSet({ repoRoot, outDir, build = true, offlineMode
 		execNpmSync(["run", offlineModelData ? "build:offline" : "build"], { cwd: root, stdio: "inherit" });
 	}
 	const artifactSource = source === undefined ? getGitSource(root) : source;
-	const packages = getPublicWorkspacePackages(join(root, "packages"));
+	const publicPackages = getPublicWorkspacePackages(join(root, "packages"));
+	const packages = packageNames === undefined ? publicPackages : packageNames.map((name) => {
+		const pkg = publicPackages.find((candidate) => candidate.name === name);
+		if (!pkg) throw new Error(`Unknown public package: ${name}`);
+		return pkg;
+	});
+	if (new Set(packages.map((pkg) => pkg.name)).size !== packages.length) throw new Error("Duplicate package selection");
 	const packedPackages = packPackages(packages, join(artifactDirectory, "tarballs"));
 	const manifest = {
 		schemaVersion: manifestSchemaVersion,

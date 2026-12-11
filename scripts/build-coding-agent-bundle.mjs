@@ -5,6 +5,7 @@ import { isBuiltin } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { writeBundleNotices } from "./bundle-notices.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, "..");
@@ -83,7 +84,7 @@ function commonBuildOptions() {
 		define: { PI_BUNDLED_NODE: "true" },
 		external: ["@silvia-odwyer/photon-node"],
 		format: "esm",
-		legalComments: "none",
+		legalComments: "external",
 		logLevel: "warning",
 		metafile: true,
 		minifySyntax: true,
@@ -245,6 +246,7 @@ if (dirname(configOutput) !== dirname(bedrockLoaderOutput)) {
 
 const metafiles = [mainResult.metafile, lazyResult.metafile, codemodeWorkerResult.metafile];
 validateExternalImports(metafiles);
+writeBundleNotices(repoRoot, metafiles, join(codingAgentDistDir, "THIRD-PARTY-NOTICES.txt"));
 const cliLauncher = `#!/usr/bin/env node
 import { createRequire, enableCompileCache } from "node:module";
 
